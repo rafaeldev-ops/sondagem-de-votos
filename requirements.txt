@@ -17,7 +17,7 @@ httpx==0.28.1
 # arrastava ecdsa junto, somando 5 CVEs sem saída (as correções do pyasn1
 # só existem a partir da 0.6.3). A aplicação assina com HS256, que não usa
 # curva elíptica nenhuma — ver app/core/security.py.
-PyJWT==2.13.0
+PyJWT==2.15.1
 passlib[bcrypt]==1.7.4
 bcrypt==4.0.1
 python-multipart==0.0.31

@@ -22,8 +22,11 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 COPY requirements.txt .
+# O pip sai da venv no fim: em runtime ninguém instala pacote, e ele
+# embute o pkg_resources de um setuptools antigo que o Trivy acusa.
 RUN pip install --upgrade pip \
-    && pip install -r requirements.txt
+    && pip install -r requirements.txt \
+    && pip uninstall -y pip
 
 # --- Stage 2: runtime (sem toolchain de build, roda como usuário não-root) ---
 FROM python:3.12-slim
@@ -36,8 +39,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # libpq5 é a lib de runtime do client Postgres (psycopg2 precisa dela);
 # gcc/libpq-dev (headers de build) ficaram só no stage anterior.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq5 \
+# O upgrade aplica os patches de segurança do Debian que a imagem base do
+# Python ainda não incorporou (o Trivy no CI acusa quando isso acontece).
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends libpq5 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app && useradd --system --gid app --home /app app
 
