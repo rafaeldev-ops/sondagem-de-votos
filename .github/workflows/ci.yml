@@ -1,0 +1,101 @@
+# Pipeline de CI/DevSecOps.
+#
+# Três portões independentes, todos obrigatórios:
+#   1. testes  — ruff + suíte completa (unit, integração e regressões de
+#                segurança) contra Postgres e Redis reais.
+#   2. código  — SAST com Bandit e SCA com pip-audit nas dependências.
+#   3. imagem  — build da imagem de produção e scan com Trivy.
+#
+# Roda também toda segunda-feira: CVE nova aparece sem ninguém mexer no
+# código (foi assim que o PyJWT 2.13.0 passou a ter 15 vulnerabilidades
+# conhecidas meses depois da auditoria), e só um scan agendado percebe.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Lint e testes
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        # Mesmas credenciais que tests/conftest.py usa por padrão.
+        env:
+          POSTGRES_USER: sondagemtest
+          POSTGRES_PASSWORD: sondagemtest
+          POSTGRES_DB: sondagem_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sondagemtest"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # Service containers não aceitam comando customizado, e o Redis do
+      # projeto exige senha (--requirepass), então ele sobe aqui.
+      - name: Redis com senha
+        run: docker run -d -p 6379:6379 redis:7-alpine redis-server --requirepass testpass123
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - run: pip install -r requirements-dev.txt
+
+      - name: Ruff
+        run: ruff check .
+
+      # app/main.py monta uploads/candidatos como estático no import; o
+      # repositório só versiona o .gitkeep.
+      - name: Pytest
+        run: |
+          mkdir -p uploads/candidatos static/uploads/candidatos
+          pytest -q
+
+  codigo:
+    name: SAST e dependências
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install bandit==1.8.0 pip-audit==2.7.3
+
+      - name: Bandit (SAST, severidade média ou maior)
+        run: bandit -r app -ll
+
+      - name: pip-audit (CVEs conhecidas nas dependências)
+        run: pip-audit -r requirements.txt
+
+  imagem:
+    name: Imagem Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build da imagem de produção
+        run: docker build --pull -t sondagem:${{ github.sha }} .
+
+      # Só falha com HIGH/CRITICAL que já têm correção publicada: o que não
+      # tem correção não é acionável e só ensinaria a ignorar o pipeline.
+      - name: Trivy
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.1 image --severity HIGH,CRITICAL \
+            --ignore-unfixed --exit-code 1 sondagem:${{ github.sha }}
