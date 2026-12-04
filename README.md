@@ -1,5 +1,7 @@
 # Sondagem de Intenção de Votos
 
+[![CI](https://github.com/rafaeldev-ops/sondagem-de-votos/actions/workflows/ci.yml/badge.svg)](https://github.com/rafaeldev-ops/sondagem-de-votos/actions/workflows/ci.yml)
+
 Aplicação web mobile-first para sondagem de intenção de votos entre os
 associados de um clube esportivo, com validação de CPF, autenticação por
 OTP via SMS e painel administrativo.
