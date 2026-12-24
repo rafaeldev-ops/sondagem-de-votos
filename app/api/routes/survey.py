@@ -34,7 +34,7 @@ _settings = get_settings()
 async def validate_cpf_endpoint(
     request: Request,
     body: CPFValidateRequest,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict:
     cpf = normalize_cpf(body.cpf)
     if not validate_cpf(cpf):
@@ -56,7 +56,7 @@ async def validate_cpf_endpoint(
 async def register(
     request: Request,
     body: CadastroRequest,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     otp_service: OTPService = Depends(get_otp_service),
 ) -> SessionResponse:
     recaptcha = RecaptchaService()
@@ -89,7 +89,7 @@ async def register(
 async def verify_otp(
     request: Request,
     body: OTPVerifyRequest,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     otp_service: OTPService = Depends(get_otp_service),
 ) -> MessageResponse:
     service = SurveyService(db, otp_service)
@@ -112,7 +112,7 @@ async def verify_otp(
 async def resend_otp(
     request: Request,
     body: OTPResendRequest,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     otp_service: OTPService = Depends(get_otp_service),
 ) -> MessageResponse:
     service = SurveyService(db, otp_service)
@@ -125,7 +125,7 @@ async def resend_otp(
 
 
 @router.get("/candidatos")
-async def list_candidatos(db: AsyncSession = Depends(get_db)) -> list[dict]:
+async def list_candidatos(db: AsyncSession = Depends(get_db, scope="function")) -> list[dict]:
     repo = CandidatoRepository(db)
     candidatos = await repo.list_active()
     return [
@@ -140,7 +140,7 @@ async def list_candidatos(db: AsyncSession = Depends(get_db)) -> list[dict]:
 
 
 @router.get("/departamentos")
-async def list_departamentos(db: AsyncSession = Depends(get_db)) -> list[dict]:
+async def list_departamentos(db: AsyncSession = Depends(get_db, scope="function")) -> list[dict]:
     repo = DepartamentoRepository(db)
     departamentos = await repo.list_active()
     return [{"id": d.id, "nome": d.nome} for d in departamentos]
@@ -151,7 +151,7 @@ async def list_departamentos(db: AsyncSession = Depends(get_db)) -> list[dict]:
 async def submit_vote(
     request: Request,
     body: VotoRequest,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     otp_service: OTPService = Depends(get_otp_service),
 ) -> MessageResponse:
     service = SurveyService(db, otp_service)
