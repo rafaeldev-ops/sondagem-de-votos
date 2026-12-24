@@ -37,6 +37,7 @@ default:
 | `RECAPTCHA_SECRET_KEY` | console do Google reCAPTCHA |
 | `HTTPS_ONLY` | `true` (ativa HSTS) |
 | `TRUST_PROXY_HEADERS` | `true` **somente** se houver proxy reverso confiável na frente — e obrigatoriamente `true` se houver, senão o rate limit por IP vira limite global do site |
+| `TRUSTED_PROXY_HOPS` | número de proxies próprios na frente da aplicação: `1` com só o Nginx, `2` com CDN ou load balancer antes dele. Valor maior que o real permite forjar o IP |
 | `ALLOWED_ORIGINS` | domínio real, ex: `https://sondagem.seuclube.com.br` |
 
 A aplicação **recusa iniciar** se `ADMIN_PASSWORD` não for um hash bcrypt

@@ -37,7 +37,7 @@ class _RequisicaoFalsa:
         self.headers = Headers(headers or {})
 
 
-def _com_trust_proxy(valor: bool):
+def _com_trust_proxy(valor: bool, saltos: int = 1):
     """Troca só trust_proxy_headers, mantendo o resto das settings reais."""
     settings = __import__("app.core.config", fromlist=["get_settings"]).get_settings()
 
@@ -45,6 +45,8 @@ def _com_trust_proxy(valor: bool):
         def __getattr__(self, nome):
             if nome == "trust_proxy_headers":
                 return valor
+            if nome == "trusted_proxy_hops":
+                return saltos
             return getattr(settings, nome)
 
     return patch("app.utils.client_ip.get_settings", return_value=_Copia())
@@ -79,14 +81,29 @@ class TestAtrasDeProxy:
         with _com_trust_proxy(True):
             assert chave_do_limitador(req) == "203.0.113.10"
 
-    def test_pega_o_primeiro_da_cadeia(self):
-        """Numa cadeia de proxies o cliente original é o primeiro; os
-        seguintes são os saltos intermediários."""
-        req = _RequisicaoFalsa(
-            "10.0.0.1", {"X-Forwarded-For": "203.0.113.10, 70.41.3.18, 150.172.238.178"}
+    @pytest.mark.parametrize("forjado", ["1.2.3.4", "5.6.7.8", "1.1.1.1, 2.2.2.2", "lixo"])
+    def test_ip_forjado_pelo_cliente_nao_muda_a_chave(self, forjado):
+        req = _RequisicaoFalsa("10.0.0.1", {"X-Forwarded-For": f"{forjado}, 203.0.113.10"})
+        with _com_trust_proxy(True):
+            assert chave_do_limitador(req) == "203.0.113.10"
+
+    def test_header_repetido_usa_o_valor_do_proxy(self):
+        req = _RequisicaoFalsa("10.0.0.1")
+        req.headers = Headers(
+            raw=[(b"x-forwarded-for", b"1.2.3.4"), (b"x-forwarded-for", b"203.0.113.10")]
         )
         with _com_trust_proxy(True):
             assert chave_do_limitador(req) == "203.0.113.10"
+
+    def test_dois_proxies_confiados_descontam_dois_saltos(self):
+        req = _RequisicaoFalsa("10.0.0.1", {"X-Forwarded-For": "1.2.3.4, 203.0.113.10, 70.41.3.18"})
+        with _com_trust_proxy(True, saltos=2):
+            assert chave_do_limitador(req) == "203.0.113.10"
+
+    def test_cadeia_menor_que_o_esperado_cai_no_ip_da_conexao(self):
+        req = _RequisicaoFalsa("10.0.0.1", {"X-Forwarded-For": "1.2.3.4"})
+        with _com_trust_proxy(True, saltos=2):
+            assert chave_do_limitador(req) == "10.0.0.1"
 
     def test_clientes_distintos_nao_compartilham_chave(self):
         """A propriedade que o bug destruía: dois associados atrás do mesmo
