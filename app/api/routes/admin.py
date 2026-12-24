@@ -107,7 +107,7 @@ async def admin_logout(response: Response) -> dict:
 
 @router.get("/stats", response_model=StatsResponse)
 async def get_stats(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: dict = Depends(get_admin_token),
 ) -> StatsResponse:
     service = AdminService(db)
@@ -117,7 +117,7 @@ async def get_stats(
 
 @router.get("/candidatos")
 async def list_candidatos(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: dict = Depends(get_admin_token),
 ) -> list[dict]:
     service = AdminService(db)
@@ -140,7 +140,7 @@ async def create_candidato(
     apelido: str = Form(...),
     ativo: bool = Form(default=True),
     foto: UploadFile | None = File(default=None),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: dict = Depends(get_admin_token),
 ) -> dict:
     service = AdminService(db)
@@ -159,7 +159,7 @@ async def update_candidato(
     apelido: str | None = Form(default=None),
     ativo: bool | None = Form(default=None),
     foto: UploadFile | None = File(default=None),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: dict = Depends(get_admin_token),
 ) -> dict:
     service = AdminService(db)
@@ -179,7 +179,7 @@ async def update_candidato(
 @router.get("/search")
 async def search_cpf(
     cpf: str,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: dict = Depends(get_admin_token),
 ) -> list[dict]:
     service = AdminService(db)
@@ -206,7 +206,7 @@ async def search_cpf(
 
 @router.get("/export/csv")
 async def export_csv(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: dict = Depends(get_admin_token),
 ) -> Response:
     service = ExportService(db)
@@ -220,7 +220,7 @@ async def export_csv(
 
 @router.get("/export/excel")
 async def export_excel(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: dict = Depends(get_admin_token),
 ) -> Response:
     service = ExportService(db)
@@ -238,7 +238,7 @@ async def export_excel(
 # uma contagem de votos.
 @router.get("/export/resultados/csv")
 async def export_resultados_csv(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: dict = Depends(get_admin_token),
 ) -> Response:
     service = ExportService(db)
@@ -252,7 +252,7 @@ async def export_resultados_csv(
 
 @router.get("/export/resultados/excel")
 async def export_resultados_excel(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
     _: dict = Depends(get_admin_token),
 ) -> Response:
     service = ExportService(db)
