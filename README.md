@@ -106,9 +106,9 @@ pode ser renomeado para `.png`.
 
 - Validação matemática de CPF (dígitos verificadores)
 - Um voto por CPF, por número de sócio e por telefone
-- OTP em Redis: expiração de 5 min, 5 tentativas, cooldown de 60s por telefone
+- OTP em Redis, guardado como HMAC: expiração de 5 min, 5 tentativas, cooldown de 60s por telefone
 - Google reCAPTCHA v3, com falha fechada fora de debug
-- Rate limiting por rota (SlowAPI), configurável por variável de ambiente
+- Rate limiting por rota (SlowAPI), com IP lido só do trecho do `X-Forwarded-For` escrito pelo proxy confiável
 - Headers de segurança: CSP, X-Frame-Options, HSTS
 - Sanitização de entrada com Bleach, contra XSS armazenado
 - Senha do admin em hash bcrypt — a aplicação recusa iniciar em produção se não for

@@ -10,11 +10,15 @@ def extrair_ip_do_cliente(request: Request) -> str | None:
     X-Forwarded-For só é confiado quando TRUST_PROXY_HEADERS=true está
     explicitamente configurado — ou seja, quando se sabe que a aplicação roda
     atrás de um proxy reverso confiável (nginx, Traefik, Cloudflare, load
-    balancer de cloud) que SOBRESCREVE esse header nas requisições que
-    encaminha. Sem essa garantia, qualquer cliente pode mandar o header à
-    mão e escolher o IP que quiser — o que falsificaria o audit log e, pior,
-    daria a qualquer um uma chave de rate limit nova a cada requisição,
-    tornando o limite inútil.
+    balancer de cloud). Sem essa garantia, qualquer cliente pode mandar o
+    header à mão e escolher o IP que quiser — o que falsificaria o audit log
+    e, pior, daria a qualquer um uma chave de rate limit nova a cada
+    requisição, tornando o limite inútil.
+
+    A leitura é da direita para a esquerda: cada proxy ACRESCENTA no fim o
+    endereço de quem se conectou a ele, então só os últimos
+    TRUSTED_PROXY_HOPS valores foram escritos por infraestrutura nossa. O
+    começo da lista é o que o cliente mandou, e portanto forjável.
 
     Mora aqui, e não em app/api/deps.py, porque tem DOIS consumidores com
     formatos incompatíveis: uma dependência async do FastAPI (o audit log) e
@@ -27,12 +31,17 @@ def extrair_ip_do_cliente(request: Request) -> str | None:
     deps.py já dizia "para audit log e rate limiting", mas só a primeira
     metade era verdade.
     """
-    if get_settings().trust_proxy_headers:
-        forwarded = request.headers.get("X-Forwarded-For")
-        if forwarded:
-            # O primeiro da lista é o cliente original; os seguintes são os
-            # proxies pelos quais passou.
-            return forwarded.split(",")[0].strip()
+    settings = get_settings()
+    if settings.trust_proxy_headers:
+        cadeia = [
+            ip.strip()
+            for valor in request.headers.getlist("X-Forwarded-For")
+            for ip in valor.split(",")
+            if ip.strip()
+        ]
+        saltos = settings.trusted_proxy_hops
+        if len(cadeia) >= saltos:
+            return cadeia[-saltos]
     if request.client:
         return request.client.host
     return None

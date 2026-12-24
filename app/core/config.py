@@ -99,6 +99,7 @@ class Settings(BaseSettings):
     rate_limit_submit: str = Field(default="30/minute", alias="RATE_LIMIT_SUBMIT")
     https_only: bool = Field(default=False, alias="HTTPS_ONLY")
     trust_proxy_headers: bool = Field(default=False, alias="TRUST_PROXY_HEADERS")
+    trusted_proxy_hops: int = Field(default=1, ge=1, alias="TRUSTED_PROXY_HOPS")
 
     upload_dir: str = Field(default="uploads/candidatos", alias="UPLOAD_DIR")
     max_upload_size_mb: int = Field(default=5, alias="MAX_UPLOAD_SIZE_MB")
