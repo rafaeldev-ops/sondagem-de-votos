@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import json
 import logging
 import secrets
@@ -13,14 +14,17 @@ from app.utils.otp_generator import generate_otp
 logger = logging.getLogger(__name__)
 
 
-def _hash_code(code: str) -> str:
+def _hash_code(phone: str, code: str) -> str:
     """
-    Hash do código OTP antes de qualquer persistência. O Redis nunca guarda
-    o código em texto puro — quem tiver acesso de leitura ao Redis (backup,
-    réplica, ferramenta de monitoramento, ou uma porta exposta por engano)
-    não consegue extrair o código válido a partir do que está armazenado.
+    HMAC do código OTP antes de qualquer persistência. Um hash sem chave não
+    bastaria: são só 1 milhão de códigos possíveis, e quem lesse o Redis
+    (backup, réplica, porta exposta por engano) testaria todos em segundos.
+    Com HMAC, o ataque exige também a SECRET_KEY, que não fica no Redis. O
+    telefone entra na mensagem para o hash de um número não valer em outro.
     """
-    return hashlib.sha256(code.encode()).hexdigest()
+    chave = get_settings().secret_key.encode()
+    mensagem = f"otp:{phone}:{code}".encode()
+    return hmac.new(chave, mensagem, hashlib.sha256).hexdigest()
 
 
 # Script Lua: roda de forma atômica dentro do Redis (single-threaded),
@@ -160,7 +164,7 @@ class OTPService:
             # Nunca gravar o código em texto puro — só o hash. O código em
             # claro só existe em memória neste processo, pelo tempo
             # necessário para chamar o provedor de envio (SMS/WhatsApp).
-            "codigo_hash": _hash_code(code),
+            "codigo_hash": _hash_code(phone, code),
             "tentativas": 0,
             "criado_em": datetime.now(UTC).isoformat(),
         }
@@ -194,7 +198,7 @@ class OTPService:
     async def verify_otp(self, phone: str, code: str) -> tuple[bool, str | None]:
         client = await self.redis_service.get_client()
         otp_key = self._otp_key(phone)
-        code_hash = _hash_code(code)
+        code_hash = _hash_code(phone, code)
         script_sha = await self.redis_service.get_verify_otp_script()
 
         try:
